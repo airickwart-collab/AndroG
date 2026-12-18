@@ -2,8 +2,8 @@ package com.example.midideck
 
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
 import android.media.midi.MidiManager
-import android.media.midi.MidiOutputPort
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
 private class UsbMidiController(private val manager: MidiManager) {
     private var device: MidiDevice? = null
-    private var output: MidiOutputPort? = null
+    private var input: MidiInputPort? = null
     private var requestedDeviceId: Int? = null
     var statusMessage by mutableStateOf<String?>(null)
         private set
@@ -109,16 +109,16 @@ private class UsbMidiController(private val manager: MidiManager) {
                 statusMessage = "Could not open ${deviceName(info)}"
             } else if (requestedDeviceId != info.id) {
                 opened.close()
-            } else if (opened.info.outputPortCount == 0) {
+            } else if (opened.info.inputPortCount == 0) {
                 opened.close()
-                statusMessage = "${deviceName(info)} has no MIDI output port"
+                statusMessage = "${deviceName(info)} has no MIDI input port"
             } else {
                 device = opened
-                output = opened.openOutputPort(0)
-                statusMessage = if (output == null) {
+                input = opened.openInputPort(0)
+                statusMessage = if (input == null) {
                     opened.close()
                     device = null
-                    "Could not open a MIDI output port"
+                    "Could not open a MIDI input port"
                 } else {
                     "Connected to ${deviceName(info)}"
                 }
@@ -133,7 +133,7 @@ private class UsbMidiController(private val manager: MidiManager) {
     }
 
     fun send(status: Int, data1: Int, data2: Int) {
-        val port = output ?: return
+        val port = input ?: return
         try {
             port.send(byteArrayOf(status.toByte(), data1.toByte(), data2.toByte()), 0, 3)
         } catch (error: IOException) {
@@ -147,8 +147,8 @@ private class UsbMidiController(private val manager: MidiManager) {
     }
 
     private fun closeCurrent() {
-        output?.close()
-        output = null
+        input?.close()
+        input = null
         device?.close()
         device = null
     }
@@ -424,7 +424,7 @@ private fun NumberField(label: String, value: String, onValueChange: (String) ->
 }
 
 private fun isUsbMidiDevice(info: MidiDeviceInfo): Boolean =
-    info.type == MidiDeviceInfo.TYPE_USB && info.outputPortCount > 0
+    info.type == MidiDeviceInfo.TYPE_USB && info.inputPortCount > 0
 
 private fun deviceName(info: MidiDeviceInfo): String =
     info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "USB MIDI device ${info.id}"
